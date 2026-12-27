@@ -1,0 +1,65 @@
+diff --git a/evaluation/KITTI/evaluation_HOTA/scripts/run_kitti.py b/evaluation/KITTI/evaluation_HOTA/scripts/run_kitti.py
+index 2397b03..86875fa 100644
+--- a/evaluation/KITTI/evaluation_HOTA/scripts/run_kitti.py
++++ b/evaluation/KITTI/evaluation_HOTA/scripts/run_kitti.py
+@@ -54,7 +54,7 @@ def eval_kitti():
+             parser.add_argument("--" + setting, nargs='+')
+         else:
+             parser.add_argument("--" + setting)
+-    args = parser.parse_args().__dict__
++    args = parser.parse_known_args()[0].__dict__
+     for setting in args.keys():
+         if args[setting] is not None:
+             if type(config[setting]) == type(True):
+diff --git a/requirements.txt b/requirements.txt
+index 1d7fb19..a1bbc8b 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -8,3 +8,6 @@ numpy
+ opencv-python
+ filterpy
+ torchvision
++easydict
++PyYAML
++tqdm
+diff --git a/tracking/DeepFusionMOT.py b/tracking/DeepFusionMOT.py
+index b178016..2a73e66 100755
+--- a/tracking/DeepFusionMOT.py
++++ b/tracking/DeepFusionMOT.py
+@@ -19,11 +19,13 @@ class DeepFusionMOT():
+         self.reorder = [3, 4, 5, 6, 2, 1, 0]
+         self.reorder_back = [6, 5, 4, 0, 1, 2, 3]
+         self.frame_count = 0
++        self.imu_poses = None
+ 
+     def update(self, dets_3d_fusion, dets_2d_only, dets_3d_only, cfg, frame, seq_id):
+         calib_file = os.path.join(cfg.dataset_path, cfg.spilt, 'calib' + "/" + str(seq_id).zfill(4) + '.txt')
+         oxts_file = os.path.join(cfg.dataset_path, cfg.spilt, 'oxts' + "/" + str(seq_id).zfill(4) + '.txt')
+-        imu_poses = load_oxts(oxts_file)
++        if self.imu_poses is None:  # one tracker per sequence, one file per sequence
++            self.imu_poses = load_oxts(oxts_file)
+ 
+         dets_3d_fusion_camera = np.array(dets_3d_fusion['dets_3d_fusion'])
+         dets_3d_fusion_info = np.array(dets_3d_fusion['dets_3d_fusion_info'])
+@@ -49,7 +51,7 @@ class DeepFusionMOT():
+ 
+         # -------------------- Motion Compensation ---------------------
+         if (frame > 0) and (calib_file is not None):
+-            self.tracker.ego_motion_compensation(frame, calib_file, imu_poses)
++            self.tracker.ego_motion_compensation(frame, calib_file, self.imu_poses)
+ 
+         # ------------------------- Track update ------------------------
+         self.tracker.update(dets_3d_fusion_camera, dets_3d_only_camera, dets_2d_only)
+diff --git a/tracking/matching.py b/tracking/matching.py
+index 9585319..15d0213 100644
+--- a/tracking/matching.py
++++ b/tracking/matching.py
+@@ -32,7 +32,7 @@ def cost_calculate(dets, trks, iou_matrix, iou_threshold, cost_func):
+             elif cost_func == 'diou_2d':
+                 iou_matrix[d, t] = diou_2d(det, trk)
+             elif cost_func == 'giou_3d' or cost_func == 'iou_3d':
+-                iou_matrix[d, t] = giou_3d(det, trk, cost_func)
++                iou_matrix[d, t] = giou_3d(det, trk, metric=cost_func)
+             elif cost_func == 'dist_3d':
+                 iou_matrix[d, t] = dist_3d(det, trk)
+     if min(iou_matrix.shape) > 0:
