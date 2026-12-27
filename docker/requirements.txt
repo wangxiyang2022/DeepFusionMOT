@@ -1,0 +1,11 @@
+numpy==1.21.6
+scipy==1.7.3
+filterpy==1.4.5
+matplotlib==3.5.3
+opencv-python-headless==4.5.5.64
+easydict==1.9
+PyYAML==6.0.1
+tqdm==4.64.1
+Pillow==9.5.0
+numba==0.56.4
+setuptools<70
